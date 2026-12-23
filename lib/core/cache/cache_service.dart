@@ -124,12 +124,19 @@ class CacheService {
     final expiryKey = '${safeKey}_expiry';
     final expiryTimestamp = _metadataBox?.get(expiryKey) as int?;
 
-    if (expiryTimestamp != null) {
-      final expiryDate = DateTime.fromMillisecondsSinceEpoch(expiryTimestamp);
-      if (DateTime.now().isAfter(expiryDate)) {
-        debugPrint('[CacheService] Cache expired: ${_keyFingerprint(key)}');
-        return null;
-      }
+    // Sin fecha de caducidad la entrada no es fiable: si se sirve, la venta
+    // del mes en curso puede quedarse días en la misma cifra.
+    if (expiryTimestamp == null) {
+      debugPrint(
+        '[CacheService] Cache without expiry: ${_keyFingerprint(key)}',
+      );
+      return null;
+    }
+
+    final expiryDate = DateTime.fromMillisecondsSinceEpoch(expiryTimestamp);
+    if (DateTime.now().isAfter(expiryDate)) {
+      debugPrint('[CacheService] Cache expired: ${_keyFingerprint(key)}');
+      return null;
     }
 
     final value = _cacheBox?.get(safeKey);

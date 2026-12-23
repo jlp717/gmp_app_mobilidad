@@ -53,7 +53,7 @@ class CommissionsPage extends ConsumerStatefulWidget {
 }
 
 class _CommissionsPageState extends ConsumerState<CommissionsPage>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
   @override
   bool get wantKeepAlive => true;
 
@@ -64,6 +64,7 @@ class _CommissionsPageState extends ConsumerState<CommissionsPage>
   bool _isInitialized = false;
   ProviderSubscription<String?>? _vendorSubscription;
   int _loadGeneration = 0;
+  bool _commissionsVisible = false;
 
   bool _isCommissionsHiddenForUser() {
     final user = ref.read(authProvider).value?.user;
@@ -92,6 +93,7 @@ class _CommissionsPageState extends ConsumerState<CommissionsPage>
     super.initState();
 
     _isInitialized = true;
+    WidgetsBinding.instance.addObserver(this);
     _loadData();
 
     _vendorSubscription =
@@ -103,7 +105,35 @@ class _CommissionsPageState extends ConsumerState<CommissionsPage>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = TickerMode.of(context);
+    final becameVisible = visible && !_commissionsVisible;
+    _commissionsVisible = visible;
+    if (shouldRefreshKeptAlivePage(
+      becameVisible: becameVisible,
+      loading: _isLoading,
+      lastFetch: _lastFetchTime,
+    )) {
+      _loadData(silent: _data != null, forceRefresh: true);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !_commissionsVisible) return;
+    if (shouldRefreshKeptAlivePage(
+      becameVisible: true,
+      loading: _isLoading,
+      lastFetch: _lastFetchTime,
+    )) {
+      _loadData(silent: _data != null, forceRefresh: true);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _vendorSubscription?.close();
     super.dispose();
   }
